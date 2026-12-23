@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Email & SMS Spam Detector</title>
+  <style>
+    body {
+      font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+      background-color: #ffffff;
+      color: #1f2937;
+      margin: 0;
+      padding: 0;
+    }
+    header {
+      background-color: #f3f4f6;
+      border-bottom: 2px solid #1e3a5f;
+      padding: 18px 24px;
+    }
+    header h1 {
+      margin: 0;
+      font-size: 21px;
+      color: #1e3a5f;
+    }
+    header p {
+      margin: 4px 0 0;
+      font-size: 13px;
+      color: #4b5563;
+    }
+    main {
+      max-width: 640px;
+      margin: 28px auto;
+      padding: 0 20px;
+    }
+    label {
+      display: block;
+      font-weight: 600;
+      font-size: 14px;
+      margin-bottom: 8px;
+    }
+    textarea {
+      width: 100%;
+      height: 135px;
+      padding: 10px 12px;
+      font-family: inherit;
+      font-size: 14px;
+      border: 1px solid #9ca3af;
+      box-sizing: border-box;
+    }
+    textarea:focus {
+      outline: none;
+      border-color: #1e3a5f;
+    }
+    .bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 10px;
+    }
+    .count {
+      font-size: 12px;
+      color: #6b7280;
+    }
+    .actions button {
+      padding: 8px 18px;
+      font-size: 14px;
+      cursor: pointer;
+      border: 1px solid #1e3a5f;
+      background-color: #1e3a5f;
+      color: #ffffff;
+    }
+    .actions button:hover {
+      background-color: #162c49;
+    }
+    .actions button.reset {
+      background-color: #ffffff;
+      color: #374151;
+      border-color: #9ca3af;
+      margin-left: 6px;
+    }
+    .actions button.reset:hover {
+      background-color: #f3f4f6;
+    }
+    .actions button:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+    #resultSection {
+      margin-top: 24px;
+      display: none;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 14px;
+    }
+    th, td {
+      border: 1px solid #d1d5db;
+      padding: 9px 12px;
+      text-align: left;
+    }
+    th {
+      background-color: #f9fafb;
+      width: 38%;
+    }
+    .tag-spam {
+      color: #b91c1c;
+      font-weight: bold;
+    }
+    .tag-ham {
+      color: #15803d;
+      font-weight: bold;
+    }
+    .msg-error {
+      border: 1px solid #b45309;
+      background-color: #fffbeb;
+      color: #92400e;
+      padding: 10px 12px;
+      font-size: 14px;
+    }
+    footer {
+      max-width: 640px;
+      margin: 40px auto 20px;
+      padding: 12px 20px 0;
+      border-top: 1px solid #e5e7eb;
+      font-size: 12px;
+      color: #6b7280;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Email &amp; SMS Spam Detector</h1>
+    <p>Serverless Machine Learning Classification (TF-IDF + Logistic Regression)</p>
+  </header>
+
+  <main>
+    <label for="messageBox">Paste Email or SMS Text:</label>
+    <textarea id="messageBox" placeholder="Write or paste a message to verify..." oninput="updateCount()"></textarea>
+
+    <div class="bar">
+      <span class="count" id="charCounter">0 characters</span>
+      <div class="actions">
+        <button id="submitBtn" onclick="detectSpam()">Run Classifier</button>
+        <button class="reset" onclick="resetForm()">Reset</button>
+      </div>
+    </div>
+
+    <div id="resultSection"></div>
+  </main>
+
+  <footer>
+    Assignment 3 &amp; 4 &mdash; Uswa Khan (FA23-BCE-009), BS Computer Engineering, COMSATS Attock
+  </footer>
+
+  <script>
+    function updateCount() {
+      const len = document.getElementById("messageBox").value.length;
+      document.getElementById("charCounter").textContent = len + " characters";
+    }
+
+    function resetForm() {
+      document.getElementById("messageBox").value = "";
+      updateCount();
+      const box = document.getElementById("resultSection");
+      box.style.display = "none";
+      box.innerHTML = "";
+    }
+
+    async function detectSpam() {
+      const text = document.getElementById("messageBox").value.trim();
+      const box = document.getElementById("resultSection");
+      const btn = document.getElementById("submitBtn");
+
+      if (!text) {
+        box.style.display = "block";
+        box.innerHTML = '<div class="msg-error">Please enter a message before running the classifier.</div>';
+        return;
+      }
+
+      btn.disabled = true;
+      btn.textContent = "Processing...";
+
+      try {
+        const response = await fetch("/api/classify", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ message: text })
+        });
+        const data = await response.json();
+        box.style.display = "block";
+
+        if (!response.ok) {
+          box.innerHTML = '<div class="msg-error">' + (data.error || "Classification failed.") + "</div>";
+        } else {
+          const cssClass = data.spam_flag ? "tag-spam" : "tag-ham";
+          const statusText = data.spam_flag ? "Flagged as Unsolicited / Spam" : "Legitimate Message (Safe)";
+          box.innerHTML =
+            "<table>" +
+            '<tr><th>Predicted Class</th><td class="' + cssClass + '">' + data.label + "</td></tr>" +
+            "<tr><th>Confidence</th><td>" + data.confidence + "%</td></tr>" +
+            "<tr><th>Spam Probability</th><td>" + data.spam_prob + "%</td></tr>" +
+            "<tr><th>Status</th><td>" + statusText + "</td></tr>" +
+            "</table>";
+        }
+      } catch (e) {
+        box.style.display = "block";
+        box.innerHTML = '<div class="msg-error">Could not connect to the serverless endpoint.</div>';
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Run Classifier";
+      }
+    }
+  </script>
+</body>
+</html>

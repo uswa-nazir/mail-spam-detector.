@@ -1,0 +1,7 @@
+{
+  "functions": {
+    "api/classify.py": {
+      "includeFiles": "api/spam_params.json"
+    }
+  }
+}
